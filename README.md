@@ -59,12 +59,12 @@ Then run `npm run build` to generate the HTML.
 
 ```
 ├── src/                    # Source files
-│   ├── assets/            # CSS, JS, images
+│   ├── assets/            # CSS, JS, fonts, icons, images, résumé PDF
 │   ├── content/posts/     # Blog posts (Markdown)
-│   ├── templates/         # HTML templates
-│   └── pages/             # HTML pages
+│   ├── templates/         # Shared head, header/nav, footer + post layout
+│   └── pages/             # Page bodies (header/nav/footer are injected at build)
 ├── scripts/               # Build scripts
-├── dist/                  # Build output
+├── dist/                  # Build output (generated, git-ignored)
 └── package.json
 ```
 
@@ -74,8 +74,8 @@ Then run `npm run build` to generate the HTML.
 - **Markdown**: marked.js + gray-matter
 - **Syntax Highlighting**: highlight.js
 - **Math**: katex
-- **Diagrams**: mermaid
-- **Dev Server**: live-server
+- **Diagrams**: mermaid (loaded from a CDN, only on posts that contain a diagram)
+- **Dev Server**: small Node server in `scripts/dev-server.js` (builds once, then serves `dist/`)
 - **Deployment**: GitHub Pages
 - **CI/CD**: GitHub Actions
 
