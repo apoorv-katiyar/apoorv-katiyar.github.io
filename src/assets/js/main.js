@@ -1,568 +1,70 @@
 /**
  * APOORV KATIYAR PORTFOLIO
- * Optimized JavaScript
- * @version 2.0
+ * @version 4.0 — Apple-style, minimal
  */
-
 "use strict";
 
-// Initialize when DOM is ready
-document.addEventListener("DOMContentLoaded", init);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+document.documentElement.classList.add("js");
 
-function init() {
-  // Apply theme immediately to prevent flash
-  applyTheme();
-
-  // Initialize all modules
-  initNavigation();
-  initScrollEffects();
-  initScrollToTop();
-  initTypingEffect();
-  initIntersectionObserver();
-  initSmoothScroll();
-  initThemeToggle();
-  initInteractiveTerminal();
+document.addEventListener("DOMContentLoaded", () => {
+  addSkillIcons();
+  initTheme();
+  initMobileNav();
   initContactForm();
-}
+  initPalette();
+  initReveal();
+  initCounters();
+  initTopButton();
+  initReadingProgress();
+  initCopyEmail();
+  initCodeCopy();
+  initBlogFilter();
+  initResume();
+});
 
 // ===================================
-// THEME MANAGEMENT
+// THEME  (first paint is handled by the inline <head> script)
 // ===================================
 function getStoredTheme() {
-  try {
-    return localStorage.getItem("theme");
-  } catch {
-    return null;
-  }
+  try { return localStorage.getItem("theme"); } catch { return null; }
 }
-
 function setStoredTheme(theme) {
-  try {
-    localStorage.setItem("theme", theme);
-  } catch {
-    // Ignore storage issues in restricted/private browser modes
+  try { localStorage.setItem("theme", theme); } catch { /* private mode */ }
+}
+function initTheme() {
+  const root = document.documentElement;
+  if (!root.getAttribute("data-theme")) {
+    root.setAttribute(
+      "data-theme",
+      getStoredTheme() || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    );
   }
-}
-
-function applyTheme() {
-  const savedTheme = getStoredTheme() || "dark";
-  document.documentElement.setAttribute("data-theme", savedTheme);
-}
-
-function initThemeToggle() {
-  const themeToggle = document.querySelector(".theme-toggle");
-  if (!themeToggle) return;
-
-  themeToggle.addEventListener("click", () => {
-    const currentTheme = document.documentElement.getAttribute("data-theme");
-    const newTheme = currentTheme === "dark" ? "light" : "dark";
-
-    document.documentElement.setAttribute("data-theme", newTheme);
-    setStoredTheme(newTheme);
-
-    // Animation feedback
-    themeToggle.style.transform = "scale(0.9)";
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        themeToggle.style.transform = "";
-      }, 150);
-    });
+  document.querySelector(".theme-toggle")?.addEventListener("click", () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    setStoredTheme(next);
   });
 }
 
 // ===================================
-// INTERACTIVE TERMINAL
+// MOBILE NAV
 // ===================================
-function initInteractiveTerminal() {
-  const terminalInput = document.getElementById("terminal-input");
-  const terminalOutput = document.getElementById("terminal-output");
-  const terminal = document.getElementById("terminal");
-
-  if (!terminalInput || !terminalOutput) return;
-
-  let commandHistory = [];
-  let historyIndex = -1;
-
-  const commands = {
-    help: () => ({
-      type: "info",
-      text: `Available commands:
-  help       - Show this help message
-  whoami     - Display user info
-  about      - Learn about me
-  skills     - View my technical skills
-  projects   - See my featured work
-  experience - Work history
-  certs      - Certifications
-  contact    - Get my contact info
-  social     - Professional links
-  neofetch   - System info style
-  date       - Current date & time
-  clear      - Clear the terminal
-  theme      - Toggle dark/light mode
-  ls         - List files
-  cat [file] - Read a file
-  hire       - Let's work together!`,
-    }),
-
-    whoami: () => ({ type: "success", text: "apoorv-katiyar" }),
-
-    about: () => ({
-      type: "output",
-      text: `Hi! I'm Apoorv Katiyar 👋
-DevOps Engineer @ Accenture
-
-🎯 4 Years in DevOps & CI/CD
-📍 Based in Bengaluru, India
-🎓 B.Tech CSE - LPU (2017-2021)
-
-Focused on CI/CD migrations, reusable
-pipeline templates, and cloud automation.`,
-    }),
-
-    skills: () => ({
-      type: "output",
-      text: `Technical Skills:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🔄 CI/CD: GitHub Actions, GitLab CI/CD, Jenkins, ArgoCD
-📦 Containers: Docker, Kubernetes, Helm, EKS
-☁️  Cloud: AWS, Terraform, CloudWatch
-🔒 Security: SonarQube, Snyk, BlackDuck
-📊 Monitoring: Prometheus, Grafana
-💻 Scripting: Python, Linux, YAML`,
-    }),
-
-    projects: () => ({
-      type: "output",
-      text: `Featured Work:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-1. GitLab → GitHub Actions Migration
-   → 3+ apps, zero downtime, 50% faster deployments
-   
-2. CPC Templates
-   → Reusable build/test/security pipelines for 25+ teams
-   
-3. VP2 Templates
-   → Zero-downtime frontend deployment automation
-   
-4. AWS + Kubernetes Automation
-   → Terraform, monitoring, scaling, and security`,
-    }),
-
-    contact: () => ({
-      type: "success",
-      text: `Location: Bengaluru, India
-Email: Katiyar.apoorv97@gmail.com
-Phone: +91 8960050564
-LinkedIn: linkedin.com/in/apoorvkatiyar
-GitHub: github.com/apoorv-katiyar
-
-Feel free to reach out!`,
-    }),
-
-    social: () => ({
-      type: "info",
-      text: `Professional Links:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-GitHub:    github.com/apoorv-katiyar
-LinkedIn:  linkedin.com/in/apoorvkatiyar
-Email:     Katiyar.apoorv97@gmail.com`,
-    }),
-
-    date: () => ({ type: "output", text: new Date().toLocaleString() }),
-
-    clear: () => {
-      terminalOutput.innerHTML = "";
-      return null;
-    },
-
-    theme: () => {
-      document.querySelector(".theme-toggle")?.click();
-      const theme = document.documentElement.getAttribute("data-theme");
-      return {
-        type: "success",
-        text: `Theme: ${theme === "dark" ? "light" : "dark"} mode`,
-      };
-    },
-
-    ls: () => ({
-      type: "output",
-      text: "about.txt  skills.txt  projects/  contact.txt  awards.txt  README.md",
-    }),
-    pwd: () => ({ type: "output", text: "/home/apoorv-katiyar/portfolio" }),
-
-    cat: (args) => {
-      const file = args[0];
-      if (!file) return { type: "error", text: "Usage: cat <filename>" };
-
-      const files = {
-        "about.txt": "DevOps Engineer @ Accenture | 4 Years | Bengaluru",
-        "skills.txt":
-          "GitHub Actions, GitLab CI/CD, Docker, Kubernetes, AWS, Terraform, Python, Linux, YAML",
-        "contact.txt":
-          "Email: Katiyar.apoorv97@gmail.com | Phone: +91 8960050564 | Bengaluru",
-        "README.md":
-          "# Apoorv Katiyar - DevOps Engineer\nSpecializing in CI/CD, cloud infrastructure, and automation",
-        "awards.txt":
-          "🏆 XTRA MILE Award\n🏆 Client Champion Award\n🏆 Commitment of Excellence",
-      };
-
-      return files[file]
-        ? { type: "output", text: files[file] }
-        : { type: "error", text: `cat: ${file}: No such file or directory` };
-    },
-
-    echo: (args) => ({ type: "output", text: args.join(" ") || "" }),
-
-    neofetch: () => ({
-      type: "info",
-      text: `
-       ██╗  ██╗██╗
-       ██║ ██╔╝██║     apoorv-katiyar@accenture
-       █████╔╝ ██║     ─────────────────────────
-       ██╔═██╗ ██║     Role: DevOps Engineer
-       ██║  ██╗██║     Exp: 4 years
-       ╚═╝  ╚═╝╚═╝     Stack: CI/CD, K8s, AWS
-                       Location: Bengaluru, IN
-                       Certs: KCNA, Docker, GitHub Actions`,
-    }),
-
-    sudo: () => ({
-      type: "error",
-      text: "Nice try! 😄 But you don't have sudo access here.",
-    }),
-    exit: () => ({
-      type: "info",
-      text: "Thanks for visiting! Scroll down to explore more. 👇",
-    }),
-
-    hire: () => ({
-      type: "success",
-      text: `Great choice! Let's connect:
-Location: Bengaluru, India
-Email: Katiyar.apoorv97@gmail.com
-Phone: +91 8960050564
-LinkedIn: linkedin.com/in/apoorvkatiyar`,
-    }),
-
-    experience: () => ({
-      type: "output",
-      text: `Work Experience:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-📍 Accenture, Bengaluru
-   Application Development Analyst
-   Feb 2022 - Present
-
-Key focus: CI/CD migration, reusable templates,
-AWS automation, Kubernetes, and observability`,
-    }),
-
-    certs: () => ({
-      type: "success",
-      text: `Certifications:
-✓ KCNA - Kubernetes & Cloud Native Associate
-✓ GitHub Actions Course - KodeKloud
-✓ Docker Course - KodeKloud
-✓ JIO Digital Championship Program (Platinum)`,
-    }),
+function initMobileNav() {
+  const toggle = document.querySelector(".mobile-nav-toggle");
+  const nav = document.querySelector(".sidebar-nav");
+  if (!toggle || !nav) return;
+  const set = (open) => {
+    nav.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
   };
-
-  // Escape HTML to prevent XSS
-  const escapeHtml = (text) => {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
-  };
-
-  // Add line to terminal
-  const addLine = (text, type = "output", isCommand = false) => {
-    const line = document.createElement("div");
-    line.className = `terminal-line ${type}`;
-
-    if (isCommand) {
-      line.innerHTML = `<span class="prompt">$</span> <span class="command">${escapeHtml(text)}</span>`;
-    } else {
-      line.innerHTML = text.replace(/\n/g, "<br>");
-    }
-
-    terminalOutput.appendChild(line);
-    terminalOutput.scrollTop = terminalOutput.scrollHeight;
-  };
-
-  // Process command
-  const processCommand = (input) => {
-    const trimmed = input.trim();
-    if (!trimmed) return;
-
-    commandHistory.push(trimmed);
-    historyIndex = commandHistory.length;
-    addLine(trimmed, "output", true);
-
-    const [cmd, ...args] = trimmed.split(" ");
-    const cmdLower = cmd.toLowerCase();
-
-    if (commands[cmdLower]) {
-      const result = commands[cmdLower](args);
-      if (result) addLine(result.text, result.type);
-    } else {
-      addLine(
-        `Command not found: ${cmd}. Type 'help' for available commands.`,
-        "error",
-      );
-    }
-  };
-
-  // Keyboard handling
-  terminalInput.addEventListener("keydown", (e) => {
-    switch (e.key) {
-      case "Enter":
-        processCommand(terminalInput.value);
-        terminalInput.value = "";
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        if (historyIndex > 0) {
-          historyIndex--;
-          terminalInput.value = commandHistory[historyIndex];
-        }
-        break;
-      case "ArrowDown":
-        e.preventDefault();
-        if (historyIndex < commandHistory.length - 1) {
-          historyIndex++;
-          terminalInput.value = commandHistory[historyIndex];
-        } else {
-          historyIndex = commandHistory.length;
-          terminalInput.value = "";
-        }
-        break;
-      case "Tab":
-        e.preventDefault();
-        const input = terminalInput.value.toLowerCase();
-        const matches = Object.keys(commands).filter((cmd) =>
-          cmd.startsWith(input),
-        );
-        if (matches.length === 1) terminalInput.value = matches[0];
-        break;
-      case "l":
-        if (e.ctrlKey) {
-          e.preventDefault();
-          commands.clear();
-        }
-        break;
-    }
+  toggle.addEventListener("click", () => set(!nav.classList.contains("open")));
+  nav.querySelectorAll(".nav-link").forEach((l) => l.addEventListener("click", () => set(false)));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") set(false); });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".topnav")) set(false);
   });
-
-  // Focus terminal on click
-  terminal.addEventListener("click", () => terminalInput.focus());
-}
-
-// ===================================
-// NAVIGATION
-// ===================================
-function initNavigation() {
-  const navToggle = document.querySelector(".nav-toggle");
-  const navLinks = document.querySelector(".nav-links");
-  const navLinkItems = document.querySelectorAll(".nav-link");
-
-  if (!navLinks) return;
-
-  const closeMenu = () => {
-    navLinks.classList.remove("active");
-    navToggle?.classList.remove("active");
-    navToggle?.setAttribute("aria-expanded", "false");
-  };
-
-  if (navToggle) {
-    navToggle.addEventListener("click", () => {
-      const isOpen = navLinks.classList.toggle("active");
-      navToggle.classList.toggle("active");
-      navToggle.setAttribute("aria-expanded", isOpen);
-    });
-  }
-
-  navLinkItems.forEach((link) => {
-    link.addEventListener("click", closeMenu);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      closeMenu();
-    }
-  });
-
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 768) {
-      closeMenu();
-    }
-  });
-}
-
-// ===================================
-// SCROLL EFFECTS
-// ===================================
-function initScrollEffects() {
-  const navbar = document.querySelector(".navbar");
-  let ticking = false;
-
-  const updateScroll = () => {
-    navbar.style.boxShadow =
-      window.scrollY > 50 ? "0 4px 20px rgba(0, 0, 0, 0.3)" : "none";
-    ticking = false;
-  };
-
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!ticking) {
-        requestAnimationFrame(updateScroll);
-        ticking = true;
-      }
-    },
-    { passive: true },
-  );
-}
-
-// ===================================
-// SCROLL TO TOP
-// ===================================
-function initScrollToTop() {
-  const scrollTopBtn = document.querySelector(".scroll-top");
-  if (!scrollTopBtn) return;
-
-  let ticking = false;
-
-  const updateVisibility = () => {
-    scrollTopBtn.classList.toggle("visible", window.scrollY > 500);
-    ticking = false;
-  };
-
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!ticking) {
-        requestAnimationFrame(updateVisibility);
-        ticking = true;
-      }
-    },
-    { passive: true },
-  );
-
-  scrollTopBtn.addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
-}
-
-// ===================================
-// TYPING EFFECT
-// ===================================
-function initTypingEffect() {
-  const typingElement = document.querySelector(".typing-text");
-  if (!typingElement) return;
-
-  const roles = [
-    "DevOps Engineer",
-    "CI/CD Specialist",
-    "Cloud Automation Engineer",
-    "Kubernetes Practitioner",
-  ];
-  let roleIndex = 0,
-    charIndex = 0,
-    isDeleting = false;
-
-  const type = () => {
-    const currentRole = roles[roleIndex];
-
-    if (isDeleting) {
-      charIndex--;
-    } else {
-      charIndex++;
-    }
-
-    typingElement.textContent = currentRole.substring(0, charIndex);
-
-    let delay = isDeleting ? 50 : 100;
-
-    if (!isDeleting && charIndex === currentRole.length) {
-      isDeleting = true;
-      delay = 2000;
-    } else if (isDeleting && charIndex === 0) {
-      isDeleting = false;
-      roleIndex = (roleIndex + 1) % roles.length;
-      delay = 500;
-    }
-
-    setTimeout(type, delay);
-  };
-
-  setTimeout(type, 1500);
-}
-
-// ===================================
-// INTERSECTION OBSERVER
-// ===================================
-function initIntersectionObserver() {
-  const animateElements = document.querySelectorAll(
-    ".skill-category, .project-card, .blog-card, .about-content, .contact-content, .stat-card, .cert-card, .award-item",
-  );
-
-  if (!animateElements.length) return;
-
-  // Add initial styles
-  const style = document.createElement("style");
-  style.textContent = `.animate-in { opacity: 1 !important; transform: translateY(0) !important; }`;
-  document.head.appendChild(style);
-
-  animateElements.forEach((el, i) => {
-    el.style.cssText = `opacity: 0; transform: translateY(30px); transition: opacity 0.6s ease ${i * 0.05}s, transform 0.6s ease ${i * 0.05}s;`;
-  });
-
-  if (!("IntersectionObserver" in window)) {
-    animateElements.forEach((el) => {
-      el.classList.add("animate-in");
-      el.style.opacity = "1";
-      el.style.transform = "translateY(0)";
-    });
-    return;
-  }
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("animate-in");
-          observer.unobserve(entry.target);
-        }
-      });
-    },
-    { rootMargin: "0px", threshold: 0.1 },
-  );
-
-  animateElements.forEach((el) => observer.observe(el));
-}
-
-// ===================================
-// SMOOTH SCROLL
-// ===================================
-function initSmoothScroll() {
-  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-    anchor.addEventListener("click", function (e) {
-      const targetId = this.getAttribute("href");
-      if (targetId === "#") return;
-
-      const target = document.querySelector(targetId);
-      if (target) {
-        e.preventDefault();
-        const navbarHeight =
-          document.querySelector(".navbar")?.offsetHeight || 0;
-        const targetPosition =
-          target.getBoundingClientRect().top +
-          window.pageYOffset -
-          navbarHeight;
-        window.scrollTo({ top: targetPosition, behavior: "smooth" });
-      }
-    });
-  });
+  addEventListener("resize", () => { if (innerWidth > 960) set(false); });
 }
 
 // ===================================
@@ -571,63 +73,297 @@ function initSmoothScroll() {
 function initContactForm() {
   const form = document.getElementById("contact-form");
   const status = document.getElementById("form-status");
-
-  if (!form) return;
+  if (!form || !status) return;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-
-    const submitBtn = form.querySelector(".form-submit");
-    const originalBtnText = submitBtn.innerHTML;
-
-    submitBtn.innerHTML =
-      '<span class="material-icons-round">hourglass_empty</span> Sending...';
-    submitBtn.disabled = true;
+    const btn = form.querySelector(".form-submit");
+    const label = btn.innerHTML;
+    btn.innerHTML = "Sending…";
+    btn.disabled = true;
     status.textContent = "";
     status.className = "form-status";
 
-    try {
-      const formAction = form.getAttribute("action") || "";
-      const hasConfiguredEndpoint =
-        formAction &&
-        !formAction.includes("YOUR_FORM_ID") &&
-        formAction !== "#";
+    const done = (msg, cls) => {
+      status.textContent = msg;
+      status.className = "form-status " + cls;
+      btn.innerHTML = label;
+      btn.disabled = false;
+    };
 
-      if (!hasConfiguredEndpoint) {
-        status.textContent =
-          "This form is not configured yet. Please email me directly at Katiyar.apoorv97@gmail.com.";
-        status.className = "form-status error";
-        submitBtn.innerHTML = originalBtnText;
-        submitBtn.disabled = false;
+    try {
+      const action = form.getAttribute("action") || "";
+      if (!action || action.includes("YOUR_FORM_ID") || action === "#") {
+        // No form service configured: open the visitor's email app with the message filled in.
+        const f = new FormData(form);
+        const subject = encodeURIComponent(f.get("subject") || "Hello from your portfolio");
+        const body = encodeURIComponent(`${f.get("message") || ""}\n\n${f.get("name") || ""}\n${f.get("email") || ""}`);
+        location.href = `mailto:Katiyar.apoorv97@gmail.com?subject=${subject}&body=${body}`;
+        done("Opening your email app…", "success");
         return;
       }
-
-      const response = await fetch(formAction, {
+      const res = await fetch(action, {
         method: "POST",
         body: new FormData(form),
         headers: { Accept: "application/json" },
       });
-
-      if (response.ok) {
-        status.textContent =
-          "✓ Message sent successfully! I'll get back to you soon.";
-        status.className = "form-status success";
-        form.reset();
-        submitBtn.innerHTML =
-          '<span class="material-icons-round">check_circle</span> Sent!';
-        setTimeout(() => {
-          submitBtn.innerHTML = originalBtnText;
-          submitBtn.disabled = false;
-        }, 3000);
-      } else {
-        throw new Error("Form submission failed");
-      }
+      if (!res.ok) throw new Error("Form submission failed");
+      form.reset();
+      done("Message sent. I'll get back to you soon.", "success");
     } catch {
-      status.textContent =
-        "✗ Oops! Something went wrong. Please email me directly.";
-      status.className = "form-status error";
-      submitBtn.innerHTML = originalBtnText;
-      submitBtn.disabled = false;
+      done("Something went wrong. Please email me directly.", "error");
+    }
+  });
+}
+
+// ===================================
+// LAYOUT HELPERS
+// ===================================
+// Material icons per skill (Material has no brand logos, so icons are semantic).
+const SKILL_ICONS = [
+  [/^aws|ec2|\bs3\b|rds|iam|lambda|vpc/i, "cloud"],
+  [/claude|copilot|prompt|ai-assisted|agentic|genai/i, "auto_awesome"],
+  [/terraform|ansible|infrastructure as code|iac/i, "account_tree"],
+  [/kubernetes|helm|eks|k3s|orchestration/i, "hub"],
+  [/docker|container/i, "view_in_ar"],
+  [/argocd|gitops|jenkins|ci\/cd|actions|gitlab ci|blue-green|pipeline/i, "sync"],
+  [/^git$|github$|gitlab$|migration/i, "call_split"],
+  [/sonar|snyk|blackduck|security|vault|secret|devsecops/i, "security"],
+  [/prometheus|grafana|cloudwatch|monitor|dora|slo|observab/i, "insights"],
+  [/nexus|artifact|registry/i, "inventory_2"],
+  [/cloud/i, "cloud"],
+  [/python|bash|yaml|linux|script/i, "terminal"],
+  [/jira|agile|scrum/i, "task_alt"],
+  [/code/i, "code"],
+];
+function addSkillIcons() {
+  document.querySelectorAll(".skill-tags .skill-tag").forEach((tag) => {
+    if (tag.querySelector(".i")) return;
+    const hit = SKILL_ICONS.find(([re]) => re.test(tag.textContent.trim()));
+    const i = document.createElement("i");
+    i.className = "i i-" + (hit ? hit[1] : "widgets");
+    i.setAttribute("aria-hidden", "true");
+    tag.prepend(i);
+  });
+}
+
+// ===================================
+// MOTION (all disabled under prefers-reduced-motion)
+// ===================================
+function initReveal() {
+  const targets = document.querySelectorAll(
+    ".tile, .contact-card, .timeline-item, .blog-card, .cta-tile, .group > h2:not(.sr-only), .stat"
+  );
+  if (reduceMotion || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(
+    (entries) =>
+      entries.forEach((e) => {
+        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      }),
+    { threshold: 0.01, rootMargin: "0px 0px 0px 0px" }
+  );
+  targets.forEach((el) => {
+    const sibs = [...el.parentElement.children].filter((c) => c.className === el.className);
+    el.style.setProperty("--d", `${Math.min(sibs.indexOf(el), 5) * 0.07}s`);
+    el.classList.add("reveal");
+    io.observe(el);
+  });
+}
+
+function initCounters() {
+  const els = document.querySelectorAll("[data-count]");
+  if (!els.length || reduceMotion || !("IntersectionObserver" in window)) return;
+  const run = (el) => {
+    const end = +el.dataset.count, suffix = el.dataset.suffix || "", t0 = performance.now(), dur = 1200;
+    const tick = (t) => {
+      const p = Math.min((t - t0) / dur, 1);
+      el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))) + suffix;
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  const io = new IntersectionObserver(
+    (es) => es.forEach((e) => { if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } }),
+    { threshold: 0.6 }
+  );
+  els.forEach((el) => { el.textContent = "0" + (el.dataset.suffix || ""); io.observe(el); });
+}
+
+function initTopButton() {
+  const top = document.createElement("button");
+  top.className = "to-top";
+  top.setAttribute("aria-label", "Back to top");
+  top.innerHTML = '<i class="i i-arrow_forward" aria-hidden="true"></i>';
+  document.body.append(top);
+  top.addEventListener("click", () => scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" }));
+  let ticking = false;
+  addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { top.classList.toggle("show", scrollY > 600); ticking = false; });
+  }, { passive: true });
+}
+
+function initReadingProgress() {
+  if (!document.querySelector(".blog-post")) return;
+  const bar = document.createElement("div");
+  bar.className = "progress";
+  bar.setAttribute("aria-hidden", "true");
+  document.body.append(bar);
+  let ticking = false;
+  const update = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(scrollY / max, 1) : 0})`;
+    ticking = false;
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+}
+
+// ===================================
+// SMALL FEATURES
+// ===================================
+function toast(msg) {
+  let t = document.querySelector(".toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.className = "toast";
+    t.setAttribute("role", "status");
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function copyText(text, msg) {
+  if (!navigator.clipboard) { toast("Couldn't copy — select it manually."); return; }
+  navigator.clipboard.writeText(text).then(() => toast(msg), () => toast("Couldn't copy — select it manually."));
+}
+
+function initCopyEmail() {
+  document.querySelectorAll('.hero-meta a[href^="mailto:"]').forEach((a) => {
+    const b = document.createElement("button");
+    b.className = "copy-btn";
+    b.setAttribute("aria-label", "Copy email address");
+    b.title = "Copy email";
+    b.innerHTML = '<i class="i i-content_copy" aria-hidden="true"></i>';
+    b.addEventListener("click", () => copyText(a.getAttribute("href").replace("mailto:", ""), "Email copied"));
+    a.after(b);
+  });
+}
+
+function initCodeCopy() {
+  document.querySelectorAll("pre").forEach((pre) => {
+    const b = document.createElement("button");
+    b.className = "copy-btn";
+    b.setAttribute("aria-label", "Copy code");
+    b.innerHTML = '<i class="i i-content_copy" aria-hidden="true"></i>';
+    b.addEventListener("click", () => copyText((pre.querySelector("code") || pre).innerText, "Code copied"));
+    pre.appendChild(b);
+  });
+}
+
+function initBlogFilter() {
+  const list = document.querySelector(".blog-list");
+  if (!list) return;
+  const cards = [...list.querySelectorAll(".blog-card")];
+  if (cards.length < 2) return;
+  const wrap = document.createElement("label");
+  wrap.className = "blog-filter";
+  wrap.innerHTML = '<i class="i i-search" aria-hidden="true"></i><input type="search" placeholder="Filter articles" aria-label="Filter articles" />';
+  list.before(wrap);
+  const empty = document.createElement("p");
+  empty.textContent = "No articles match that search.";
+  empty.hidden = true;
+  list.after(empty);
+  wrap.querySelector("input").addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    let shown = 0;
+    cards.forEach((c) => {
+      const hit = c.textContent.toLowerCase().includes(q);
+      c.hidden = !hit;
+      if (hit) shown++;
+    });
+    empty.hidden = shown > 0;
+  });
+}
+
+// Show the résumé button only if the PDF exists.
+function initResume() {
+  const a = document.querySelector("[data-resume]");
+  if (!a) return;
+  fetch(a.getAttribute("href"), { method: "HEAD" })
+    .then((r) => { if (r.ok) a.hidden = false; })
+    .catch(() => {});
+}
+
+// ===================================
+// QUICK-JUMP PALETTE  ("/" or Ctrl/Cmd+K)
+// ===================================
+function iconOf(el) {
+  const i = el.querySelector(".i");
+  return i ? [...i.classList].find((c) => c.startsWith("i-")) || "" : "";
+}
+function esc(s) {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+function initPalette() {
+  const nav = [...document.querySelectorAll(".sidebar-nav .nav-link")];
+  if (!nav.length) return;
+  const items = [
+    ...nav.map((a) => ({ label: a.textContent.trim(), href: a.getAttribute("href"), icon: iconOf(a) })),
+    ...[...document.querySelectorAll(".footer-socials a")].map((a) => ({
+      label: a.textContent.trim(), href: a.getAttribute("href"), icon: iconOf(a), external: a.target === "_blank",
+    })),
+  ];
+
+  const root = document.createElement("div");
+  root.className = "palette";
+  root.innerHTML = `<div class="palette-box" role="dialog" aria-modal="true" aria-label="Jump to">
+    <label class="palette-input"><i class="i i-search" aria-hidden="true"></i>
+    <input type="text" placeholder="Jump to…" aria-label="Jump to" autocomplete="off" /></label>
+    <ul class="palette-list"></ul></div>`;
+  document.body.appendChild(root);
+  const input = root.querySelector("input");
+  const list = root.querySelector(".palette-list");
+  let sel = 0;
+  let hits = items;
+
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    hits = items.filter((i) => i.label.toLowerCase().includes(q));
+    sel = Math.max(0, Math.min(sel, hits.length - 1));
+    list.innerHTML = hits.length
+      ? hits.map((h, n) =>
+          `<li><a href="${esc(h.href)}" class="${n === sel ? "sel" : ""}"${h.external ? ' target="_blank" rel="noopener noreferrer"' : ""}><i class="i ${h.icon}" aria-hidden="true"></i>${esc(h.label)}</a></li>`
+        ).join("")
+      : `<li class="palette-empty">Nothing matches “${esc(input.value)}”.</li>`;
+  };
+  const open = () => { root.classList.add("open"); input.value = ""; sel = 0; render(); input.focus(); };
+  const close = () => root.classList.remove("open");
+
+  const hint = document.querySelector(".palette-hint");
+  hint?.addEventListener("click", open);
+
+  root.addEventListener("click", (e) => { if (e.target === root) close(); });
+  input.addEventListener("input", () => { sel = 0; render(); });
+  document.addEventListener("keydown", (e) => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+    if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+      e.preventDefault(); open(); return;
+    }
+    if (!root.classList.contains("open")) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!hits.length) return;
+      sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
+      list.querySelectorAll("a").forEach((a, n) => a.classList.toggle("sel", n === sel));
+    } else if (e.key === "Enter") {
+      list.querySelectorAll("a")[sel]?.click();
     }
   });
 }

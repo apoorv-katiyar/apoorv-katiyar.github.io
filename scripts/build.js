@@ -15,15 +15,19 @@ const __dirname = path.dirname(__filename);
 const renderer = {
   blockquote(token) {
     let quote = this.parser.parse(token.tokens);
+    // With `breaks: true` marked emits <br> after the "[!NOTE]" marker line.
     const calloutMatch = quote.match(
-      /^<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\s+(.+?))?<\/p>\n?([\s\S]*)/i
+      /^<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]([^<\n]*)(?:<br\s*\/?>|\n)?([\s\S]*)$/i
     );
 
     if (calloutMatch) {
       const type = calloutMatch[1].toUpperCase();
       const title =
-        calloutMatch[2] || type.charAt(0) + type.slice(1).toLowerCase();
-      const content = calloutMatch[3] || "";
+        calloutMatch[2].trim() || type.charAt(0) + type.slice(1).toLowerCase();
+      const rest = calloutMatch[3];
+      const content = rest.startsWith("</p>")
+        ? rest.replace(/^<\/p>\n?/, "")
+        : "<p>" + rest;
       const icons = {
         NOTE: "📝",
         TIP: "💡",
@@ -165,18 +169,24 @@ async function copyAssets() {
   if (fs.existsSync(faviconPath)) {
     await fs.copy(faviconPath, path.join(DIST_DIR, "favicon.ico"));
   }
+  // Vendor the highlight.js theme from the installed package (same version as the build uses)
+  await fs.copy(
+    path.join(__dirname, "../node_modules/highlight.js/styles/github-dark.min.css"),
+    path.join(DIST_DIR, "assets/css/hljs-github-dark.min.css")
+  );
   console.log("✓ Copied assets");
 }
 
-async function copyPages() {
+async function copyPages(templates) {
   const pagesDir = path.join(SRC_DIR, "pages");
   const pages = await fs.readdir(pagesDir);
   for (const page of pages) {
-    if (page.endsWith(".html")) {
-      await fs.copy(path.join(pagesDir, page), path.join(DIST_DIR, page));
-    }
+    if (!page.endsWith(".html")) continue;
+    const source = await fs.readFile(path.join(pagesDir, page), "utf-8");
+    const html = renderShell(source, templates, { root: "", active: page });
+    await fs.writeFile(path.join(DIST_DIR, page), html);
   }
-  console.log("✓ Copied pages");
+  console.log("✓ Rendered pages");
 }
 
 async function loadTemplates() {
@@ -196,54 +206,113 @@ async function loadTemplates() {
     path.join(TEMPLATES_DIR, "partials/nav.html"),
     "utf-8"
   );
-  return { postTemplate, header, footer, nav };
+  const headCommon = await fs.readFile(
+    path.join(TEMPLATES_DIR, "partials/head-common.html"),
+    "utf-8"
+  );
+  return { postTemplate, header, footer, nav, headCommon };
 }
 
-function processWikiLinks(markdown) {
+// Header, nav and footer live in ONE place (src/templates/partials) and are
+// injected into every page and post, so they can never drift apart.
+// root: "" for top-level pages, "../" for posts. active: file name of the current nav item.
+function renderShell(html, t, { root, active }) {
+  const nav = t.nav
+    .split(`href="{{ROOT}}${active}" class="nav-link"`)
+    .join(`href="{{ROOT}}${active}" class="nav-link active" aria-current="page"`);
+  return html
+    .split("{{HEADER}}").join(t.header)
+    .split("{{HEAD_COMMON}}").join(t.headCommon)
+    .split("{{NAV}}").join(nav)
+    .split("{{FOOTER}}").join(t.footer)
+    .split("{{ROOT}}").join(root);
+}
+
+const escapeHtml = (v) =>
+  String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+// KaTeX stylesheet / Mermaid are only shipped on posts that actually use them.
+function postExtras(htmlContent) {
+  let extras = "";
+  if (/class="math-(inline|block)"/.test(htmlContent)) {
+    extras += `    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">\n`;
+  }
+  if (htmlContent.includes('class="mermaid"')) {
+    extras += `    <script type="module">
+        import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'neutral',
+            themeVariables: {
+                primaryColor: '#f5f5f7',
+                primaryTextColor: '#1d1d1f',
+                primaryBorderColor: '#1d1d1f',
+                lineColor: '#6e6e73'
+            }
+        });
+    </script>\n`;
+  }
+  return extras;
+}
+
+const stripDate = (name) => name.replace(/^\d{4}-\d{2}-\d{2}-/, "");
+
+// [[post-name]] or [[2024-01-01-post-name]] -> link to the real post file (same folder).
+function processWikiLinks(markdown, postSlugs) {
   if (!markdown) return "";
   return markdown.replace(/\[\[([^\]]+)\]\]/g, (match, link) => {
-    const cleanLink = link.replace(/^\d{4}-\d{2}-\d{2}-/, "");
-    return `[${cleanLink}](./posts/${cleanLink}.html)`;
+    const wanted = stripDate(link.trim());
+    const slug = postSlugs.find((s) => s === link.trim()) || postSlugs.find((s) => stripDate(s) === wanted);
+    if (!slug) {
+      console.warn(`⚠ Wiki link [[${link}]] does not match any post`);
+      return wanted;
+    }
+    return `[${wanted}](./${slug}.html)`;
   });
 }
 
-async function processPosts() {
-  const templates = await loadTemplates();
+async function processPosts(templates) {
   if (!templates.postTemplate) throw new Error("postTemplate missing");
 
   const postsOutputDir = path.join(DIST_DIR, "posts");
   await fs.ensureDir(postsOutputDir);
 
-  const postFiles = await fs.readdir(POSTS_DIR);
+  const postFiles = (await fs.readdir(POSTS_DIR)).filter((f) => f.endsWith(".md"));
+  const postSlugs = postFiles.map((f) => f.replace(/\.md$/, ""));
   const posts = [];
 
   for (const file of postFiles) {
-    if (!file.endsWith(".md")) continue;
-
     const filePath = path.join(POSTS_DIR, file);
     const fileContent = await fs.readFile(filePath, "utf-8");
     const { data, content } = matter(fileContent);
 
-    let processedContent = processWikiLinks(content || "");
+    let processedContent = processWikiLinks(content || "", postSlugs);
     processedContent = processMath(processedContent);
     const htmlContent = marked.parse(processedContent);
 
-    let html = templates.postTemplate;
+    const postUrl = `https://apoorv-katiyar.github.io/posts/${file.replace(".md", ".html")}`;
+    const body = typeof htmlContent === "string" ? htmlContent : "";
+
+    // Shared header/nav/footer first, then per-post values. CONTENT goes last so
+    // anything inside the article can never be mistaken for a template token.
+    let html = renderShell(templates.postTemplate, templates, { root: "../", active: "blog.html" });
     const replacements = {
-      "{{HEADER}}": templates.header || "",
-      "{{NAV}}": templates.nav || "",
-      "{{FOOTER}}": templates.footer || "",
-      "{{TITLE}}": data.title || "",
-      "{{CATEGORY}}": data.category || "General",
-      "{{DATE}}": data.date || "",
-      "{{READ_TIME}}": data.readTime || "5 min",
+      "{{TITLE_ENC}}": encodeURIComponent(data.title || ""),
+      "{{URL_ENC}}": encodeURIComponent(postUrl),
+      "{{TITLE}}": escapeHtml(data.title),
+      "{{CATEGORY}}": escapeHtml(data.category || "General"),
+      "{{DATE_ISO}}": data.date ? new Date(data.date).toISOString().slice(0, 10) : "",
+      "{{DATE}}": data.date ? formatDate(data.date) : "",
+      "{{READ_TIME}}": escapeHtml(data.readTime || "5 min"),
       "{{TAGS}}": generateTags(data.tags || []),
-      "{{CONTENT}}": typeof htmlContent === "string" ? htmlContent : "",
-      "{{DESCRIPTION}}": data.description || "",
-      "{{URL}}": `https://apoorv-katiyar.github.io/posts/${file.replace(
-        ".md",
-        ".html"
-      )}`,
+      "{{DESCRIPTION}}": escapeHtml(data.description),
+      "{{URL}}": postUrl,
+      "{{EXTRAS}}": postExtras(body),
+      "{{CONTENT}}": body,
     };
 
     for (const [key, value] of Object.entries(replacements)) {
@@ -270,7 +339,7 @@ async function processPosts() {
 
 function generateTags(tags) {
   return tags
-    .map((tag) => `<span class="skill-tag">${tag}</span>`)
+    .map((tag) => `<span class="skill-tag">${escapeHtml(tag)}</span>`)
     .join("\n                        ");
 }
 
@@ -281,31 +350,25 @@ async function updateBlogIndex(posts) {
 
   const blogCards = posts
     .map(
-      (post) => `
-                <article class="blog-card glass-card">
+      (post, i) => `
+                <article class="blog-card${i === 0 ? " blog-card-featured" : ""}">
                     <div class="blog-card-header">
-                        <span class="blog-category">${post.category}</span>
-                        <time class="blog-date" datetime="${post.date}">
-                            <span class="material-icons-round">calendar_today</span>
-                            ${formatDate(post.date)}
-                        </time>
+                        <span class="blog-category">${escapeHtml(post.category || "General")}</span>
+                        <time class="blog-date" datetime="${new Date(post.date).toISOString().slice(0, 10)}">${formatDate(post.date)}</time>
                     </div>
                     <h2 class="blog-card-title">
-                        <a href="${post.url}">${post.title}</a>
+                        <a href="${post.url}">${escapeHtml(post.title)}</a>
                     </h2>
-                    <p class="blog-card-excerpt">${post.description}</p>
+                    <p class="blog-card-excerpt">${escapeHtml(post.description)}</p>
                     <div class="blog-card-footer">
                         <div class="blog-tags">
-                            ${post.tags
+                            ${(post.tags || [])
                               .map(
-                                (tag) => `<span class="skill-tag">${tag}</span>`
+                                (tag) => `<span class="skill-tag">${escapeHtml(tag)}</span>`
                               )
                               .join("\n                            ")}
                         </div>
-                        <a href="${post.url}" class="read-more">
-                            Read More
-                            <span class="material-icons-round">arrow_forward</span>
-                        </a>
+                        <a href="${post.url}" class="read-more">Read More &rarr;</a>
                     </div>
                 </article>`
     )
@@ -317,11 +380,30 @@ async function updateBlogIndex(posts) {
   );
 
   await fs.writeFile(blogPath, blogHtml);
+
+  // Keep the home page "Latest articles" tile in sync with real posts.
+  const indexPath = path.join(DIST_DIR, "index.html");
+  if (await fs.pathExists(indexPath)) {
+    let indexHtml = await fs.readFile(indexPath, "utf-8");
+    const latest = posts
+      .slice(0, 3)
+      .map(
+        (p) =>
+          `<li><a href="${p.url}">${escapeHtml(p.title)}</a><span class="plain-list-meta">${formatDate(p.date)}</span></li>`
+      )
+      .join("");
+    indexHtml = indexHtml.replace(
+      /<!-- LATEST_POSTS_START -->[\s\S]*<!-- LATEST_POSTS_END -->/,
+      `<!-- LATEST_POSTS_START -->\n              <ul class="plain-list">${latest}</ul>\n              <!-- LATEST_POSTS_END -->`
+    );
+    await fs.writeFile(indexPath, indexHtml);
+  }
   console.log("✓ Updated blog index");
 }
 
 function formatDate(dateString) {
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -329,14 +411,35 @@ function formatDate(dateString) {
   });
 }
 
+// Fail the build (instead of shipping a broken page) if a template token was left behind.
+async function verifyOutput() {
+  const TOKEN = /\{\{(ROOT|HEADER|HEAD_COMMON|NAV|FOOTER|EXTRAS|TITLE|TITLE_ENC|URL|URL_ENC|DATE|DATE_ISO|CATEGORY|TAGS|READ_TIME|DESCRIPTION|CONTENT)\}\}/;
+  const problems = [];
+  const walk = async (dir) => {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) await walk(full);
+      else if (entry.name.endsWith(".html")) {
+        const m = (await fs.readFile(full, "utf-8")).match(TOKEN);
+        if (m) problems.push(`${path.relative(DIST_DIR, full)} still contains ${m[0]}`);
+      }
+    }
+  };
+  await walk(DIST_DIR);
+  if (problems.length) throw new Error("Unresolved template tokens:\n  " + problems.join("\n  "));
+  console.log("✓ Verified output");
+}
+
 async function build() {
   console.log("🚀 Building...\n");
   try {
     await setupDist();
     await copyAssets();
-    await copyPages();
-    const posts = await processPosts();
+    const templates = await loadTemplates();
+    await copyPages(templates);
+    const posts = await processPosts(templates);
     await updateBlogIndex(posts);
+    await verifyOutput();
     console.log("\n✅ Build successful!");
   } catch (error) {
     console.error("❌ Build failed:", error.message);

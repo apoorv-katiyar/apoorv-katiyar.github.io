@@ -1,26 +1,27 @@
-<nav class="navbar" role="navigation" aria-label="Main navigation">
-    <a href="index.html" class="nav-brand" aria-label="Apoorv Katiyar - Home">
-        <span class="brand-icon" aria-hidden="true">&lt;/&gt;</span>
-        <span class="brand-text">AK</span>
-    </a>
-    <ul class="nav-links" role="menubar">
-        <li role="none"><a href="index.html" class="nav-link" role="menuitem">Home</a></li>
-        <li role="none"><a href="about.html" class="nav-link" role="menuitem">About</a></li>
-        <li role="none"><a href="skills.html" class="nav-link" role="menuitem">Skills</a></li>
-        <li role="none"><a href="projects.html" class="nav-link" role="menuitem">Projects</a></li>
-        <li role="none"><a href="achievements.html" class="nav-link" role="menuitem">Achievements</a></li>
-        <li role="none"><a href="blog.html" class="nav-link" role="menuitem">Blog</a></li>
-        <li role="none"><a href="contact.html" class="nav-link" role="menuitem">Contact</a></li>
-    </ul>
-    <div class="nav-actions">
-        <button class="theme-toggle" aria-label="Toggle dark/light theme" title="Toggle dark/light mode">
-            <span class="material-icons-round theme-icon-dark" aria-hidden="true">dark_mode</span>
-            <span class="material-icons-round theme-icon-light" aria-hidden="true">light_mode</span>
-        </button>
-        <button class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
-            <span></span>
-            <span></span>
-            <span></span>
-        </button>
-    </div>
-</nav>
+<header class="topnav">
+      <div class="topnav-inner">
+        <a href="{{ROOT}}index.html" class="sidebar-name" aria-label="Apoorv Katiyar - Home">
+          <img src="{{ROOT}}assets/images/profile.jpg" alt="" class="sidebar-avatar" width="28" height="28" onerror="this.remove()" />
+          <span class="sidebar-name-text">Apoorv Katiyar</span>
+        </a>
+        <nav class="sidebar-nav" id="site-nav" aria-label="Main navigation">
+        <a href="{{ROOT}}index.html" class="nav-link"><i class="i i-home" aria-hidden="true"></i><span>Home</span></a>
+        <a href="{{ROOT}}about.html" class="nav-link"><i class="i i-person" aria-hidden="true"></i><span>About</span></a>
+        <a href="{{ROOT}}skills.html" class="nav-link"><i class="i i-build" aria-hidden="true"></i><span>Skills</span></a>
+        <a href="{{ROOT}}projects.html" class="nav-link"><i class="i i-folder_open" aria-hidden="true"></i><span>Projects</span></a>
+        <a href="{{ROOT}}achievements.html" class="nav-link"><i class="i i-emoji_events" aria-hidden="true"></i><span>Achievements</span></a>
+        <a href="{{ROOT}}blog.html" class="nav-link"><i class="i i-article" aria-hidden="true"></i><span>Blog</span></a>
+        <a href="{{ROOT}}contact.html" class="nav-link"><i class="i i-mail" aria-hidden="true"></i><span>Contact</span></a>
+        </nav>
+        <div class="sidebar-bottom">
+          <button class="palette-hint" type="button" aria-label="Jump to a page (press /)" title="Jump to a page (press /)"><i class="i i-search" aria-hidden="true"></i><kbd>/</kbd></button>
+          <button class="theme-toggle" aria-label="Toggle dark/light theme" title="Toggle dark/light mode">
+            <i class="i i-dark_mode theme-icon-dark" aria-hidden="true"></i>
+            <i class="i i-light_mode theme-icon-light" aria-hidden="true"></i>
+          </button>
+          <button class="mobile-nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
+            <span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
