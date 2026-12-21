@@ -255,7 +255,7 @@ function initCopyEmail() {
 }
 
 function initCodeCopy() {
-  document.querySelectorAll("pre").forEach((pre) => {
+  document.querySelectorAll("pre:not(.mermaid)").forEach((pre) => {
     const b = document.createElement("button");
     b.className = "copy-btn";
     b.setAttribute("aria-label", "Copy code");

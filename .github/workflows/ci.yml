@@ -1,0 +1,39 @@
+name: CI
+
+# Runs on pull requests and on pushes to any branch except the deploy branches
+# (deploy.yml builds and publishes those). Publishes nothing.
+# Only GitHub-owned actions (actions/*) are used; every check is a plain script in this repo.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, audit and check links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Audit dependencies (fail on high severity)
+        run: npm audit --omit=dev --audit-level=high
+
+      - run: npm run build
+
+      - name: Check local links and assets
+        run: npm run check:links
+

@@ -2,7 +2,7 @@ import fs from "fs-extra";
 import path from "path";
 import { fileURLToPath } from "url";
 import { marked } from "marked";
-import matter from "gray-matter";
+import matter from "@11ty/gray-matter";
 import hljs from "highlight.js";
 import katex from "katex";
 import markedFootnote from "marked-footnote";
@@ -235,11 +235,16 @@ const escapeHtml = (v) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 
+// The stylesheet must match the installed KaTeX renderer, so read the version instead of hard-coding it.
+const KATEX_VERSION = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../node_modules/katex/package.json"), "utf-8")
+).version;
+
 // KaTeX stylesheet / Mermaid are only shipped on posts that actually use them.
 function postExtras(htmlContent) {
   let extras = "";
   if (/class="math-(inline|block)"/.test(htmlContent)) {
-    extras += `    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">\n`;
+    extras += `    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/katex.min.css">\n`;
   }
   if (htmlContent.includes('class="mermaid"')) {
     extras += `    <script type="module">
