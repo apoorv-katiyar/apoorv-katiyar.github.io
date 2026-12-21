@@ -71,7 +71,7 @@ Then run `npm run build` to generate the HTML.
 ## 🛠️ Technologies
 
 - **Build**: Node.js
-- **Markdown**: marked.js + gray-matter
+- **Markdown**: marked.js + @11ty/gray-matter (front matter)
 - **Syntax Highlighting**: highlight.js
 - **Math**: katex
 - **Diagrams**: mermaid (loaded from a CDN, only on posts that contain a diagram)
