@@ -22,7 +22,7 @@
     "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
     "marked": "^15.0.2",
-    "marked-emoji": "^1.4.1",
+    "marked-emoji": "^3.0.0",
     "marked-footnote": "^1.2.2",
     "marked-mangle": "^1.1.14"
   },
